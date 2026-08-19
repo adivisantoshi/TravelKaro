@@ -27,7 +27,7 @@ function Alltrips() {
         // ==============================================
 
         const response = await axios.get(
-          `http://localhost:5000/api/trips/user/${user.id}`,
+          `https://travelkaro-backend.onrender.com/api/trips/user/${user.id}`,
         );
 
         if (response.data.success) {

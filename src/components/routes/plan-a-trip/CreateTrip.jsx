@@ -262,7 +262,7 @@ Return ONLY JSON.
       // ==================================================
 
       const backendResponse = await axios.post(
-        "http://localhost:5000/api/trips",
+        "https://travelkaro-backend.onrender.com/api/trips",
         {
           user_id: user.id,
 

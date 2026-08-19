@@ -3,7 +3,7 @@ import axios from "axios";
 
 export const LogInContext = createContext();
 
-const API_URL = "http://localhost:5000";
+const API_URL = "https://travelkaro-backend.onrender.com";
 
 export const LogInContextProvider = ({ children }) => {
   const [user, setUser] = useState(null);

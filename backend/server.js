@@ -3,9 +3,11 @@ const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("./db");
+require("dotenv").config();
 
 const app = express();
-const PORT = 5000;
+
+const PORT = process.env.PORT || 5000;
 
 const JWT_SECRET = process.env.JWT_SECRET || "travelkaro_secret_key";
 
@@ -13,7 +15,12 @@ const JWT_SECRET = process.env.JWT_SECRET || "travelkaro_secret_key";
 // MIDDLEWARE
 // ======================================================
 
-app.use(cors());
+app.use(
+  cors({
+    origin: "*",
+  }),
+);
+
 app.use(express.json());
 
 // ======================================================
@@ -22,6 +29,7 @@ app.use(express.json());
 
 app.get("/", (req, res) => {
   res.json({
+    success: true,
     message: "TravelKaro backend is running",
   });
 });
@@ -50,11 +58,23 @@ app.get("/api/test-db", async (req, res) => {
 });
 
 // ======================================================
-// CREATE / UPDATE TRIPS TABLE
+// CREATE / UPDATE TABLES
 // ======================================================
 
 app.get("/api/create-table", async (req, res) => {
   try {
+    // USERS TABLE
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        email VARCHAR(255) UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // TRIPS TABLE
     await pool.query(`
       CREATE TABLE IF NOT EXISTS trips (
         id SERIAL PRIMARY KEY,
@@ -69,6 +89,7 @@ app.get("/api/create-table", async (req, res) => {
       );
     `);
 
+    // ADD USER ID IF TABLE ALREADY EXISTED
     await pool.query(`
       ALTER TABLE trips
       ADD COLUMN IF NOT EXISTS user_id INTEGER
@@ -77,14 +98,14 @@ app.get("/api/create-table", async (req, res) => {
 
     res.json({
       success: true,
-      message: "Trips table created successfully",
+      message: "Users and trips tables are ready",
     });
   } catch (error) {
     console.error("Table creation error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to create trips table",
+      message: "Failed to create/update tables",
     });
   }
 });
@@ -129,10 +150,11 @@ app.post("/api/auth/signup", async (req, res) => {
 
     const result = await pool.query(
       `
-      INSERT INTO users (name, email, password)
-      VALUES ($1, $2, $3)
-      RETURNING id, name, email;
-      `,
+        INSERT INTO users
+        (name, email, password)
+        VALUES ($1, $2, $3)
+        RETURNING id, name, email;
+        `,
       [name.trim(), cleanEmail, hashedPassword],
     );
 
@@ -188,10 +210,10 @@ app.post("/api/auth/login", async (req, res) => {
 
     const result = await pool.query(
       `
-      SELECT id, name, email, password
-      FROM users
-      WHERE email = $1
-      `,
+        SELECT id, name, email, password
+        FROM users
+        WHERE email = $1
+        `,
       [cleanEmail],
     );
 
@@ -275,7 +297,6 @@ app.post("/api/trips", async (req, res) => {
       });
     }
 
-    // Check that the user exists
     const userResult = await pool.query("SELECT id FROM users WHERE id = $1", [
       user_id,
     ]);
@@ -289,20 +310,21 @@ app.post("/api/trips", async (req, res) => {
 
     const result = await pool.query(
       `
-      INSERT INTO trips
-      (
-        user_id,
-        destination,
-        days,
-        travelers,
-        budget,
-        itinerary,
-        transportation,
-        additional_tips
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING *;
-      `,
+        INSERT INTO trips
+        (
+          user_id,
+          destination,
+          days,
+          travelers,
+          budget,
+          itinerary,
+          transportation,
+          additional_tips
+        )
+        VALUES
+        ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING *;
+        `,
       [
         user_id,
         destination,
@@ -331,7 +353,7 @@ app.post("/api/trips", async (req, res) => {
 });
 
 // ======================================================
-// GET ONLY THE LOGGED-IN USER'S TRIPS
+// GET USER'S TRIPS
 // ======================================================
 
 app.get("/api/trips/user/:userId", async (req, res) => {
@@ -340,11 +362,11 @@ app.get("/api/trips/user/:userId", async (req, res) => {
 
     const result = await pool.query(
       `
-      SELECT *
-      FROM trips
-      WHERE user_id = $1
-      ORDER BY created_at DESC
-      `,
+          SELECT *
+          FROM trips
+          WHERE user_id = $1
+          ORDER BY created_at DESC
+          `,
       [userId],
     );
 
@@ -373,15 +395,14 @@ app.get("/api/trips/user/:userId", async (req, res) => {
 
 // ======================================================
 // GET ONE TRIP
-// ONLY IF IT BELONGS TO THE LOGGED-IN USER
 // ======================================================
 
 app.get("/api/trips/:id", async (req, res) => {
   try {
     const { id } = req.params;
+
     const { user_id } = req.query;
 
-    // User ID is required
     if (!user_id) {
       return res.status(401).json({
         success: false,
@@ -389,19 +410,13 @@ app.get("/api/trips/:id", async (req, res) => {
       });
     }
 
-    // IMPORTANT:
-    // We check BOTH trip ID AND user ID.
-    //
-    // So even if somebody knows another trip's ID,
-    // they cannot retrieve it through this endpoint.
-
     const result = await pool.query(
       `
-      SELECT *
-      FROM trips
-      WHERE id = $1
-      AND user_id = $2
-      `,
+          SELECT *
+          FROM trips
+          WHERE id = $1
+          AND user_id = $2
+          `,
       [id, user_id],
     );
 
@@ -440,6 +455,6 @@ app.get("/api/trips/:id", async (req, res) => {
 // START SERVER
 // ======================================================
 
-app.listen(PORT, () => {
-  console.log(`TravelKaro backend running on http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`TravelKaro backend running on port ${PORT}`);
 });

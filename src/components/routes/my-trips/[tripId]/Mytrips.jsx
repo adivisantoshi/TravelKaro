@@ -252,7 +252,7 @@ function MyTrips() {
         console.log("Logged in user:", user);
 
         const response = await axios.get(
-          `http://localhost:5000/api/trips/${tripId}?user_id=${user.id}`,
+          `https://travelkaro-backend.onrender.com/api/trips/${tripId}?user_id=${user.id}`,
         );
 
         console.log("TRIP RESPONSE:", response.data);
